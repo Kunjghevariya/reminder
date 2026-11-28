@@ -1,4 +1,4 @@
-import { daysUntilBirthday } from './birthdays';
+import { daysUntilBirthday } from './birthdays.js';
 
 // In-page notifications work only when the browser allows them and the app is open.
 const STORAGE_PREFIX = 'birthday-reminder:notification:';
