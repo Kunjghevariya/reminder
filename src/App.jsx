@@ -32,12 +32,14 @@ export default function App() {
   const [alertsEnabled, setAlertsEnabled] = useState(readPreference);
   const [readIds, setReadIds] = useState(() => loadReadAlerts(window.localStorage));
   const [open, setOpen] = useState(false);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const panelRef = useRef(null);
 
   useEffect(() => {
     const refresh = () => {
       setNow(new Date());
       setPermission(permissionStatus());
+      setRefreshVersion((version) => version + 1);
     };
     const interval = window.setInterval(refresh, 1000);
     window.addEventListener('focus', refresh);
@@ -71,7 +73,7 @@ export default function App() {
     if (alertsEnabled && permission === 'granted' && !document.hidden) {
       showBirthdayNotifications(birthdays);
     }
-  }, [todayKey, alertsEnabled, permission]);
+  }, [todayKey, refreshVersion, alertsEnabled, permission]);
 
   async function enableNotifications() {
     if (permissionStatus() !== 'default') {
