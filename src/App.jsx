@@ -41,7 +41,7 @@ export default function App() {
       setPermission(permissionStatus());
       setRefreshVersion((version) => version + 1);
     };
-    const interval = window.setInterval(refresh, 1000);
+    const interval = window.setInterval(() => setNow(new Date()), 1000);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
