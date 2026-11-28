@@ -1,21 +1,67 @@
 import { daysUntilBirthday } from './birthdays.js';
 
-// In-page notifications work only when the browser allows them and the app is open.
-const STORAGE_PREFIX = 'birthday-reminder:notification:';
+const RECEIPT_PREFIX = 'birthday-reminder:notification:';
+export const READ_STORAGE_KEY = 'birthday-reminder:read-alerts';
+export const ALERTS_ENABLED_KEY = 'birthday-reminder:browser-alerts-enabled';
 
-export function pendingBirthdayNotifications(items, now = new Date()) {
+function eventDateFor(days, now) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
+}
+
+function eventKey(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+export function upcomingBirthdayAlerts(items, now = new Date(), withinDays = 7) {
   return items.flatMap((person) => {
     const days = daysUntilBirthday(person.date, now);
-    if (days !== 0 && days !== 1) return [];
-    const occasion = days === 0 ? 'today' : 'tomorrow';
-    const eventDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
-    const dateKey = [eventDate.getFullYear(), String(eventDate.getMonth() + 1).padStart(2, '0'), String(eventDate.getDate()).padStart(2, '0')].join('-');
+    if (days > withinDays) return [];
+    const occasion = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'upcoming';
+    const title = days === 0
+      ? `🎂 It's ${person.name}'s birthday today!`
+      : days === 1
+        ? `🎁 ${person.name}'s birthday is tomorrow!`
+        : `🎉 ${person.name}'s birthday is in ${days} days`;
     return [{
-      id: `${STORAGE_PREFIX}${person.id}:${dateKey}:${occasion}`,
-      title: days === 0 ? `🎂 Today is ${person.name}'s birthday!` : `🎁 ${person.name}'s birthday is tomorrow!`,
-      body: days === 0 ? 'Remember to wish them a happy birthday.' : 'Get ready to wish them tomorrow.',
+      id: `${person.id}:${eventKey(eventDateFor(days, now))}:${occasion}`,
+      personId: person.id,
+      name: person.name,
+      days,
+      title,
+      body: days === 0 ? 'Wish them a happy birthday!' : 'Plan your birthday wishes ahead of time.',
     }];
-  });
+  }).sort((a, b) => a.days - b.days || a.name.localeCompare(b.name));
+}
+
+// System notifications are intentionally limited to tomorrow and today.
+export function pendingBirthdayNotifications(items, now = new Date()) {
+  return upcomingBirthdayAlerts(items, now, 1).map(({ id, title, body }) => ({
+    id: `${RECEIPT_PREFIX}${id}`,
+    title,
+    body,
+  }));
+}
+
+export function loadReadAlerts(storage) {
+  try {
+    const parsed = JSON.parse(storage.getItem(READ_STORAGE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveReadAlerts(storage, ids) {
+  try {
+    // Bound stored data, retaining recent items only.
+    storage.setItem(READ_STORAGE_KEY, JSON.stringify(ids.slice(-100)));
+  } catch {
+    // Private browsing can block storage.
+  }
 }
 
 export function showBirthdayNotifications(items, now = new Date()) {
@@ -28,8 +74,7 @@ export function showBirthdayNotifications(items, now = new Date()) {
       window.localStorage.setItem(notification.id, '1');
       shown += 1;
     } catch {
-      // Storage can be blocked, or the browser can reject notifications.
-      // Do not break the page when either happens.
+      // Browser or storage permissions can block system notifications.
     }
   }
   return shown;
